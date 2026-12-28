@@ -1,0 +1,51 @@
+# Atelier 5 - Travail a faire : Frontend + Backend + MySQL
+# Noms prefixes "gp-" pour ne jamais entrer en collision avec le timesheet
+name: gp
+services:
+  gp-mysql:
+    image: mysql:8.0
+    container_name: gp-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${GP_MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: gp_db
+    volumes:
+      - gp-mysql-data:/var/lib/mysql
+    networks:
+      - gp-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${GP_MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  gp-backend:
+    image: ${DOCKER_USER:-safajelassi123}/gp-backend:${TAG:-latest}
+    container_name: gp-backend
+    depends_on:
+      gp-mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://gp-mysql:3306/gp_db?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${GP_MYSQL_ROOT_PASSWORD}
+    ports:
+      - "8089:8080"
+    networks:
+      - gp-network
+
+  gp-frontend:
+    image: ${DOCKER_USER:-safajelassi123}/gp-frontend:${TAG:-latest}
+    container_name: gp-frontend
+    depends_on:
+      - gp-backend
+    ports:
+      - "8090:80"
+    networks:
+      - gp-network
+
+volumes:
+  gp-mysql-data:
+
+networks:
+  gp-network:
+    name: gp-network

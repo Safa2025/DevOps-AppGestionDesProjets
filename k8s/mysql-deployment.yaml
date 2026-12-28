@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: gp-mysql-pv
+spec:
+  capacity:
+    storage: 1Gi
+  accessModes:
+    - ReadWriteOnce
+  hostPath:
+    path: /data/gp-mysql
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gp-mysql-pvc
+  namespace: gestion-projets
+spec:
+  storageClassName: ""
+  volumeName: gp-mysql-pv
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gp-mysql
+  namespace: gestion-projets
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gp-mysql
+  template:
+    metadata:
+      labels:
+        app: gp-mysql
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              value: root123            # valeur imposee par l'Atelier 8
+            - name: MYSQL_DATABASE
+              value: springdb
+            - name: MYSQL_USER          # ajout : l'utilisateur du Secret doit exister
+              value: spring
+            - name: MYSQL_PASSWORD
+              value: spring123
+          ports:
+            - containerPort: 3306
+          volumeMounts:
+            - name: gp-mysql-storage
+              mountPath: /var/lib/mysql
+      volumes:
+        - name: gp-mysql-storage
+          persistentVolumeClaim:
+            claimName: gp-mysql-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gp-mysql-service
+  namespace: gestion-projets
+spec:
+  type: ClusterIP
+  selector:
+    app: gp-mysql
+  ports:
+    - port: 3306
+      targetPort: 3306

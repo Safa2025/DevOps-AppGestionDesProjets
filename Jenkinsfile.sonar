@@ -1,0 +1,52 @@
+// Job Jenkins : GP-Pipeline-SonarQube (Atelier 6) - projet final GestionDesProjets
+pipeline {
+    agent any
+    stages {
+        stage('GIT') {
+            steps {
+                git branch: 'main', url: 'https://github.com/Safa2025/DevOps-AppGestionDesProjets.git'
+            }
+        }
+        stage('Build') {
+            steps {
+                dir('backend') { sh 'mvn clean compile' }
+            }
+        }
+        stage('Tests') {
+            steps {
+                // contextLoads() a besoin d'un MySQL : conteneur temporaire dedie, supprime a la fin
+                sh '''
+                    docker rm -f gp-mysql-test 2>/dev/null || true
+                    docker run -d --name gp-mysql-test -p 3307:3306 -e MYSQL_ROOT_PASSWORD=test -e MYSQL_DATABASE=test_db mysql:8.0
+                    for i in $(seq 1 40); do docker exec gp-mysql-test mysqladmin ping -h 127.0.0.1 -ptest --silent && break; sleep 5; done
+                    sleep 10
+                '''
+                dir('backend') {
+                    sh 'mvn test -Dspring.datasource.url=jdbc:mysql://localhost:3307/test_db -Dspring.datasource.username=root -Dspring.datasource.password=test'
+                }
+            }
+            post {
+                always { sh 'docker rm -f gp-mysql-test || true' }
+            }
+        }        stage('SonarQube') {
+            steps {
+                // Serveur "sonarqube" deja declare dans Jenkins ; sonar.host.url et sonar.projectKey dans pom.xml
+                withSonarQubeEnv('sonarqube') {
+                    dir('backend') { sh 'mvn sonar:sonar' }
+                }
+            }
+        }
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+        stage('Package') {
+            steps {
+                dir('backend') { sh 'mvn package -DskipTests' }
+            }
+        }
+    }
+}
