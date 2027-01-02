@@ -6,16 +6,6 @@ metadata:
 data:
   SPRING_DATASOURCE_URL: jdbc:mysql://gp-mysql-service:3306/springdb
 ---
-apiVersion: v1
-kind: Secret
-metadata:
-  name: gp-spring-secret
-  namespace: gestion-projets
-type: Opaque
-data:
-  SPRING_DATASOURCE_USERNAME: c3ByaW5n        # spring (valeur de l'Atelier 8)
-  SPRING_DATASOURCE_PASSWORD: c3ByaW5nMTIz    # spring123 (valeur de l'Atelier 8)
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
